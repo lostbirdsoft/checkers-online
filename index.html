@@ -19,7 +19,7 @@
     })();
   </script>
   <style>
-    html[data-menu-start] body > :not(script):not(#mainMenu):not(#bootBg) { visibility: hidden; }
+    html[data-menu-start] body > :not(script):not(#mainMenu):not(#bootBg):not(#preloader) { visibility: hidden; }
 
     /* Заставка до загрузки меню: то же плоское шашечное поле, что и в фоне меню, чтобы не было пустого чёрного экрана. */
     #bootBg { display: none; }
@@ -29,7 +29,42 @@
       background: conic-gradient(#161923 25%, #2e3448 0 50%, #161923 0 75%, #2e3448 0) 0 0 / calc(max(100vw, 100vh) * .15) calc(max(100vw, 100vh) * .15);
     }
     #bootVignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(17,19,25,.15) 0%, rgba(17,19,25,.9) 100%); }
+
+    /* Прелоадер: закрывает экран, пока игра не построила стартовый экран и иконки, чтобы интерфейс не прыгал при загрузке. */
+    #preloader { position: fixed; inset: 0; z-index: 99990; background: #111319; display: flex; align-items: center; justify-content: center; }
+    html[data-no-preloader] #preloader { display: none; }
+    #plStage { position: absolute; inset: 0; opacity: .55;
+      background: conic-gradient(#161923 25%, #2e3448 0 50%, #161923 0 75%, #2e3448 0) 0 0 / calc(max(100vw, 100vh) * .15) calc(max(100vw, 100vh) * .15); }
+    #plVignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(17,19,25,.15) 0%, rgba(17,19,25,.9) 100%); }
+    #plRing { position: relative; width: 36px; height: 36px; border-radius: 50%; border: 3px solid rgba(255,255,255,.14); border-top-color: #d9b56d; animation: plSpin .8s linear infinite; }
+    @keyframes plSpin { to { transform: rotate(360deg); } }
   </style>
+  <script>
+    // Настройки прелоадера. PRELOADER_ENABLED = false: прелоадера нет совсем.
+    // Снимается, когда игра готова (но не раньше PRELOADER_MIN_MS) и не позже PRELOADER_MAX_MS (на случай сбоя).
+    (function () {
+      var PRELOADER_ENABLED = true;
+      var PRELOADER_MIN_MS = 500;
+      var PRELOADER_MAX_MS = 3500;
+      var PRELOADER_FADE_MS = 260;
+      if (!PRELOADER_ENABLED) { document.documentElement.setAttribute("data-no-preloader", "1"); return; }
+      var t0 = Date.now(), finished = false;
+      function hide() {
+        if (finished) return;
+        finished = true;
+        var el = document.getElementById("preloader");
+        if (!el) return;
+        el.style.transition = "opacity " + PRELOADER_FADE_MS + "ms ease";
+        el.style.pointerEvents = "none";
+        el.style.opacity = "0";
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, PRELOADER_FADE_MS + 60);
+      }
+      var timer = setInterval(function () {
+        var spent = Date.now() - t0;
+        if ((window.__appBooted && window.__uiIconsDone && spent >= PRELOADER_MIN_MS) || spent >= PRELOADER_MAX_MS) { clearInterval(timer); hide(); }
+      }, 40);
+    })();
+  </script>
   <script type="module">
     // app.js загружается с меткой времени (раз в минуту), поэтому после обновления файла на GitHub
     // его больше не нужно "будить" ручной сменой версии в этой строке.
@@ -41,6 +76,7 @@
   </script>
 </head>
 <body>
+  <div id="preloader"><div id="plStage"></div><div id="plVignette"></div><div id="plRing"></div></div>
   <div id="bootBg"><div id="bootStage"></div><div id="bootVignette"></div></div>
   <main class="game">
     <header class="topbar">
