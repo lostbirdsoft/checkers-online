@@ -319,6 +319,30 @@
     return k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
   }).join("|"), "g") : null;
 
+  // Обратный словарь (украинский/английский -> русский): нужен, чтобы вернуть исходный текст узла, если игра
+  // разрезала его (иконки вместо эмодзи) и мы потеряли запись о переводе.
+  var REV = {};
+  DICT.forEach(function (e) {
+    if (e[3]) return;
+    var ru = nk(bare(e[0])).trim();
+    [1, 2].forEach(function (i) {
+      var x = nk(bare(e[i])).trim();
+      if (x && x !== ru && !REV[x]) REV[x] = ru;
+    });
+  });
+  function untr(s) {
+    if (!s || !/[A-Za-z\u0400-\u04FF]/.test(s)) return s;
+    var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s);
+    var r = REV[nk(m[2])];
+    if (r) return m[1] + r + m[3];
+    var mid = bare(m[2]);
+    if (mid !== m[2]) {
+      r = REV[nk(mid).trim()];
+      if (r) { var at = m[2].indexOf(mid); return m[1] + m[2].slice(0, at) + r + m[2].slice(at + mid.length) + m[3]; }
+    }
+    return s;
+  }
+
   var lang = FALLBACK_LANG;
   function idx() { return lang === "uk" ? 1 : 2; }
 
@@ -345,47 +369,49 @@
   var textRec = new WeakMap(), attrRec = new WeakMap();
   var ATTRS = ["aria-label", "title", "placeholder", "alt"];
 
-  function doText(n) {
+  // dry = true: ничего не меняем, только собираем элементы, чей текст изменится (для плавной смены)
+  function doText(n, full, dry, list) {
     var v = n.nodeValue, r = textRec.get(n);
-    var src = (r && v === r.out) ? r.src : v;
-    if (!CYR.test(src)) { if (r) textRec.delete(n); return; }
+    var src = (r && v === r.out) ? r.src : ((full || lang !== "ru") ? untr(v) : v);
+    if (!CYR.test(src)) { if (!dry && r) textRec.delete(n); return; }
     var out = lang === "ru" ? src : tr(src);
+    if (dry) { if (out !== v && n.parentElement) list.push(n.parentElement); return; }
     textRec.set(n, { src: src, out: out });
     if (out !== v) n.nodeValue = out;
   }
-  function doAttr(el, a) {
+  function doAttr(el, a, full) {
     var v = el.getAttribute(a);
     if (v == null) return;
     var rec = attrRec.get(el); if (!rec) { rec = {}; attrRec.set(el, rec); }
-    var r = rec[a], src = (r && v === r.out) ? r.src : v;
+    var r = rec[a], src = (r && v === r.out) ? r.src : ((full || lang !== "ru") ? untr(v) : v);
     if (!CYR.test(src)) { delete rec[a]; return; }
     var out = lang === "ru" ? src : tr(src);
     rec[a] = { src: src, out: out };
     if (out !== v) el.setAttribute(a, out);
   }
-  function walk(root) {
+  function walk(root, full, dry, list) {
     if (!root) return;
-    if (root.nodeType === 3) { doText(root); return; }
+    if (root.nodeType === 3) { doText(root, full, dry, list); return; }
     if (root.nodeType !== 1) return;
     var tag = root.tagName;
     if (tag === "SCRIPT" || tag === "STYLE") return;
-    ATTRS.forEach(function (a) { if (root.hasAttribute(a)) doAttr(root, a); });
-    for (var c = root.firstChild; c; c = c.nextSibling) walk(c);
+    if (!dry) ATTRS.forEach(function (a) { if (root.hasAttribute(a)) doAttr(root, a, full); });
+    for (var c = root.firstChild; c; c = c.nextSibling) walk(c, full, dry, list);
   }
   function applyAll() {
     document.documentElement.lang = lang;
-    if (document.body) walk(document.body);
-    var t = document.title, tt = tr(t);
-    if (CYR.test(t) && tt !== t) document.title = tt;
-    if (lang === "ru" && document.title !== "Шашки онлайн") document.title = "Шашки онлайн";
+    if (document.body) walk(document.body, true);
+    var t = document.title, tt = tr(untr(t));
+    if (lang === "ru") { if (document.title !== "Шашки онлайн") document.title = "Шашки онлайн"; }
+    else if (CYR.test(t) && tt !== t) document.title = tt;
   }
 
   var observer = new MutationObserver(function (list) {
     for (var i = 0; i < list.length; i++) {
       var m = list[i];
-      if (m.type === "characterData") doText(m.target);
-      else if (m.type === "attributes") doAttr(m.target, m.attributeName);
-      else for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j]);
+      if (m.type === "characterData") doText(m.target, false);
+      else if (m.type === "attributes") doAttr(m.target, m.attributeName, false);
+      else for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j], false);
     }
     ensureMenuButton();
   });
@@ -428,22 +454,42 @@
     if (btn) btn.firstChild.textContent = "🌐 " + SHORT[lang];
     listeners = listeners.filter(function (f) { return f(); });
   }
-  var fadeTimer = 0;
+  var fadeTimer = 0, fadeEls = [];
+  function fadeRestore(clearTransition) {
+    fadeEls.forEach(function (el) {
+      var p = el.__i18nPrev; if (!p) return;
+      if (clearTransition) { el.style.transition = p.t; delete el.__i18nPrev; } else el.style.color = p.c;
+    });
+    if (clearTransition) fadeEls = [];
+  }
   function setLang(l, persist) {
     l = supported(l); if (!l) return;
     if (persist) { try { localStorage.setItem(STORAGE_KEY, l); } catch (e) {} }
     var changed = l !== lang;
-    lang = l;
-    var body = document.body;
-    if (!changed || !LANG_FADE_ENABLED || !persist || !body) { paintLang(); return; }
-    // плавная смена: быстро гасим экран, меняем текст, показываем снова
     clearTimeout(fadeTimer);
-    body.style.transition = "opacity " + LANG_FADE_MS + "ms ease";
-    body.style.opacity = "0";
+    if (fadeEls.length) { fadeRestore(false); fadeRestore(true); } // прошлая смена не закончилась: вернуть всё как было
+    lang = l;
+    if (!changed || !LANG_FADE_ENABLED || !persist || !document.body) { paintLang(); return; }
+    // плавная смена: быстро гасим только слова, которые изменятся, меняем текст и показываем снова
+    var list = [];
+    walk(document.body, true, true, list);
+    var seen = [];
+    list.forEach(function (el) {
+      if (seen.indexOf(el) >= 0 || el === document.body || el === document.documentElement || el.children.length > 6) return;
+      seen.push(el);
+    });
+    if (!seen.length) { paintLang(); return; }
+    fadeEls = seen;
+    var tr0 = "color " + LANG_FADE_MS + "ms ease";
+    seen.forEach(function (el) {
+      el.__i18nPrev = { c: el.style.color, t: el.style.transition };
+      el.style.transition = el.style.transition ? el.style.transition + ", " + tr0 : tr0;
+      el.style.color = "transparent";
+    });
     fadeTimer = setTimeout(function () {
       paintLang();
-      body.style.opacity = "1";
-      fadeTimer = setTimeout(function () { body.style.transition = ""; body.style.opacity = ""; }, LANG_FADE_MS + 30);
+      fadeRestore(false);
+      fadeTimer = setTimeout(function () { fadeRestore(true); }, LANG_FADE_MS + 40);
     }, LANG_FADE_MS);
   }
 
