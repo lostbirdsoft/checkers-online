@@ -9,9 +9,12 @@ const GROUPS = {
 };
 const FONTS = ["Inter", "Roboto", "Open Sans", "Montserrat", "Nunito", "Rubik", "Manrope", "Exo 2", "Oswald", "Russo One", "Bebas Neue",
   "Playfair Display", "Lora", "Merriweather", "PT Sans", "PT Serif", "Fira Sans", "Source Sans 3", "Ubuntu", "Comfortaa", "Caveat",
-  "Pacifico", "Lobster", "Marck Script", "Jura", "Philosopher", "Play", "Tektur", "Unbounded", "Golos Text", "Onest", "Wix Madefor Display"];
+  "Pacifico", "Lobster", "Marck Script", "Jura", "Philosopher", "Play", "Tektur", "Unbounded", "Golos Text", "Onest", "Wix Madefor Display",
+  "Roboto Condensed", "Roboto Slab", "Noto Sans", "Noto Serif", "Raleway", "Poppins", "Lato", "Mulish", "Cormorant Garamond", "EB Garamond", "Alegreya",
+  "Bad Script", "Neucha", "Pangolin", "Press Start 2P", "Yeseva One", "Rubik Mono One", "Days One", "Ruslan Display", "Amatic SC", "Scada", "Tenor Sans",
+  "Prosto One", "Stalinist One", "Forum", "Cuprum", "Oranienbaum", "Spectral", "Alice", "Podkova", "Marmelad", "IBM Plex Sans", "Fira Code"];
 const WEIGHTS = ["", "300", "400", "500", "600", "700", "800", "900"];
-const CASES = [["", "по умолчанию"], ["uppercase", "ЗАГЛАВНЫЕ"], ["none", "как написано"]];
+const CASES = [["", "по умолчанию"], ["uppercase", "ЗАГЛАВНЫЕ"], ["capitalize", "Каждое Слово С Заглавной"], ["none", "как написано"]];
 const KEYS = ["font", "size", "weight", "spacing", "color", "upper"];
 
 const fresh = () => ({ ui: blank(), title: blank(), tagline: Object.assign(blank(), { text: null }) });
@@ -62,7 +65,7 @@ function decl(o, withColor) {
   if (o.weight) s += "font-weight:" + num(o.weight) + "!important;";
   if (num(o.spacing) !== "") s += "letter-spacing:" + num(o.spacing) + "em!important;";
   if (withColor && /^#[0-9a-f]{3,8}$/i.test(o.color)) s += "color:" + o.color + "!important;";
-  if (o.upper === "uppercase" || o.upper === "none") s += "text-transform:" + o.upper + "!important;";
+  if (o.upper === "uppercase" || o.upper === "capitalize" || o.upper === "none") s += "text-transform:" + o.upper + "!important;";
   return s;
 }
 function sizeDecl(o) { return num(o.size) !== "" ? "font-size:" + num(o.size) + "px!important;" : ""; }
@@ -174,13 +177,30 @@ function buildForm() {
       t.addEventListener("input", () => { o.text = t.value; apply(); });
       box.appendChild(row("Текст", t));
     }
-    const f = el("input", INPUT); f.type = "text"; f.setAttribute("list", "devFonts"); f.placeholder = "по умолчанию"; f.value = o.font;
-    f.addEventListener("change", async () => {
-      o.font = clean(f.value); say(o.font ? "Загружаю шрифт…" : "Готово");
-      if (o.font) { const ok = await loadFont(o.font); say(ok ? "Шрифт загружен" : "Шрифт не найден в Google Fonts"); }
-      apply();
+    const setFont = (name) => {
+      o.font = name; apply();
+      if (!name) { say("Шрифт по умолчанию"); return; }
+      say("Загружаю шрифт…");
+      loadFont(name).then((ok) => { if (o.font === name) say(ok ? "Шрифт: " + name : "Шрифт не найден в Google Fonts"); });
+    };
+    const names = [...new Set([...FONTS, ...(clean(o.font) ? [clean(o.font)] : [])])];
+    const fs = select([["", "по умолчанию"], ...names.map((n) => [n, n])], clean(o.font), (v) => setFont(v));
+    let lastWheel = 0;
+    // колесо мыши над закрытым списком листает шрифты и сразу применяет их
+    fs.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const now = Date.now(); if (now - lastWheel < 70) return; lastWheel = now;
+      const i = Math.max(0, Math.min(fs.options.length - 1, fs.selectedIndex + (e.deltaY > 0 ? 1 : -1)));
+      if (i !== fs.selectedIndex) { fs.selectedIndex = i; setFont(fs.value); }
+    }, { passive: false });
+    box.appendChild(row("Шрифт", fs));
+    const f = el("input", INPUT); f.type = "text"; f.setAttribute("list", "devFonts"); f.placeholder = "любой шрифт Google"; f.value = "";
+    f.addEventListener("change", () => {
+      const name = clean(f.value); if (!name) return;
+      if (![...fs.options].some((x) => x.value === name)) { const opt = el("option", "", name); opt.value = name; fs.appendChild(opt); }
+      fs.value = name; setFont(name); f.value = "";
     });
-    box.appendChild(row("Шрифт", f));
+    box.appendChild(row("Другой", f));
     const sz = el("input", INPUT); sz.type = "number"; sz.min = "6"; sz.max = "120"; sz.step = "1"; sz.placeholder = meta.sizeHint; sz.value = o.size;
     sz.addEventListener("input", () => { o.size = sz.value; apply(); });
     box.appendChild(row("Размер", sz));
