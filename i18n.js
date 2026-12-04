@@ -445,12 +445,13 @@
     } catch (e) { done(null); }
   }
 
-  var listeners = [];
+  var listeners = [], changeCbs = [];
   function paintLang() {
     applyAll();
     var btn = document.getElementById("i18nLangBtn");
     if (btn) btn.firstChild.textContent = "🌐 " + SHORT[lang];
     listeners = listeners.filter(function (f) { return f(); });
+    changeCbs.forEach(function (f) { try { f(); } catch (e) {} });
   }
   var fadeTimer = 0, fadeEls = [];
   function fadeRestore(clearTransition) {
@@ -580,7 +581,22 @@
   lang = forced || (AUTO_DETECT ? detectLocal() : null) || FALLBACK_LANG;
   var needIp = !forced && AUTO_DETECT && IP_DETECT_ENABLED && !(detectLocal());
 
-  window.I18N = { get lang() { return lang; }, set: function (l) { setLang(l, true); }, picker: picker, tr: tr };
+  // Язык для сообщений бота: ручной выбор в игре, иначе язык телефона (любой, не только 3 языка игры), иначе язык Telegram.
+  function preferred() {
+    var s = saved(); if (s) return s;
+    var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language];
+    for (var i = 0; i < list.length; i++) {
+      var c = String(list[i] || "").toLowerCase().split(/[-_]/)[0];
+      if (/^[a-z]{2}$/.test(c)) return c === "ua" ? "uk" : c;
+    }
+    try {
+      var tg = String(window.Telegram.WebApp.initDataUnsafe.user.language_code || "").toLowerCase().split(/[-_]/)[0];
+      if (/^[a-z]{2}$/.test(tg)) return tg;
+    } catch (e) {}
+    return "";
+  }
+  window.I18N = { get lang() { return lang; }, set: function (l) { setLang(l, true); }, picker: picker, tr: tr, preferred: preferred,
+    onChange: function (fn) { changeCbs.push(fn); } };
 
   function start() {
     observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
