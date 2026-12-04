@@ -207,6 +207,7 @@ function build() {
   panel = el("div", "position:fixed;top:8px;right:8px;bottom:8px;width:min(350px,calc(100vw - 16px));overflow:auto;box-sizing:border-box;padding:12px;border-radius:14px;" +
     "background:rgba(20,22,34,.97);color:#f4f5f7;border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 40px rgba(0,0,0,.55);z-index:2147483000;font-size:12px;line-height:1.35");
   panel.id = "devPanel";
+  panel.style.setProperty("visibility", "visible", "important"); // в меню игра прячет все лишние элементы body (visibility:hidden), панель должна быть видна
   const head = el("div", "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px");
   head.appendChild(el("strong", "font-size:14px", "Панель разработчика"));
   const close = el("button", BTN, "✕"); close.type = "button"; close.addEventListener("click", toggleDevPanel);
