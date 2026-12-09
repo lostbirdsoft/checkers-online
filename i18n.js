@@ -18,7 +18,7 @@
   var LANGS = ["ru", "uk", "en", "es", "pt", "de", "fr", "it", "tr", "pl", "ar", "id", "hi", "vi", "ja", "ko"]; // порядок в списке
   var NAMES = { ru: "Русский", uk: "Українська", en: "English", es: "Español", pt: "Português", de: "Deutsch", fr: "Français", it: "Italiano", tr: "Türkçe", pl: "Polski", ar: "العربية", id: "Bahasa Indonesia", hi: "हिन्दी", vi: "Tiếng Việt", ja: "日本語", ko: "한국어" };
   var SHORT = { ru: "RU", uk: "UK", en: "EN", es: "ES", pt: "PT", de: "DE", fr: "FR", it: "IT", tr: "TR", pl: "PL", ar: "AR", id: "ID", hi: "HI", vi: "VI", ja: "JA", ko: "KO" };
-  var PACK_VER = "8";                // версия файлов i18n/<язык>.js (менять вместе с ?v= в index.html)
+  var PACK_VER = "9";                // версия файлов i18n/<язык>.js (менять вместе с ?v= в index.html)
 
   if (!I18N_ENABLED) { window.I18N = { lang: "ru", set: function () {}, picker: function () { return document.createElement("span"); }, tr: function (s) { return s; } }; return; }
 
@@ -527,30 +527,63 @@
     }, LANG_FADE_MS);
   }
 
-  // --- Переключатель языка: ряд из трёх кнопок (для настроек) ---
+  // --- Переключатель языка: одно поле-селектор с поиском (для настроек) ---
+  var ENG = { ru: "Russian", uk: "Ukrainian", en: "English", es: "Spanish", pt: "Portuguese", de: "German", fr: "French", it: "Italian", tr: "Turkish", pl: "Polish", ar: "Arabic", id: "Indonesian", hi: "Hindi", vi: "Vietnamese", ja: "Japanese", ko: "Korean" };
+  var SEARCH_PH = { ru: "Поиск языка", uk: "Пошук мови" };
   function picker() {
-    var row = document.createElement("div");
-    row.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:8px";
-    var btns = LANGS.map(function (c) {
+    var box = document.createElement("div");
+    box.style.cssText = "margin-top:8px;position:relative";
+    var head = document.createElement("button");
+    head.type = "button";
+    head.style.cssText = "display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 14px;border-radius:12px;font-size:15px;cursor:pointer;border:1px solid rgba(255,255,255,.14);background:var(--panel-2,#222733);color:var(--text,#f4f5f7)";
+    var headText = document.createElement("span");
+    var arrow = document.createElement("span");
+    arrow.textContent = "▾"; arrow.style.cssText = "opacity:.7;margin-left:8px";
+    head.append(headText, arrow);
+    var drop = document.createElement("div");
+    drop.style.cssText = "display:none;margin-top:6px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:var(--panel-2,#222733);padding:6px";
+    var inp = document.createElement("input");
+    inp.type = "text"; inp.autocomplete = "off"; inp.spellcheck = false;
+    inp.style.cssText = "width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;font-size:15px;border:1px solid rgba(255,255,255,.14);background:var(--panel,#1a1e27);color:var(--text,#f4f5f7);outline:none";
+    var list = document.createElement("div");
+    list.style.cssText = "max-height:220px;overflow-y:auto;margin-top:6px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain";
+    drop.append(inp, list);
+    box.append(head, drop);
+    var items = LANGS.map(function (c) {
       var b = document.createElement("button");
       b.type = "button"; b.textContent = NAMES[c];
-      b.style.cssText = "padding:12px 6px;border-radius:12px;font-size:15px;cursor:pointer;border:1px solid rgba(255,255,255,.14)";
-      b.addEventListener("click", function () { setLang(c, true); });
-      row.appendChild(b);
+      b.style.cssText = "display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:8px;background:none;font-size:15px;cursor:pointer";
+      b.addEventListener("click", function () { drop.style.display = "none"; setLang(c, true); });
+      list.appendChild(b);
       return [c, b];
     });
+    function filter() {
+      var q = inp.value.trim().toLowerCase();
+      items.forEach(function (p) {
+        var c = p[0];
+        var hit = !q || (NAMES[c] + " " + ENG[c] + " " + c).toLowerCase().indexOf(q) !== -1;
+        p[1].style.display = hit ? "block" : "none";
+      });
+    }
+    inp.addEventListener("input", filter);
+    head.addEventListener("click", function () {
+      var open = drop.style.display === "none";
+      drop.style.display = open ? "block" : "none";
+      if (open) { inp.value = ""; filter(); inp.placeholder = SEARCH_PH[lang] || "Search language"; inp.focus(); }
+    });
     function paint() {
-      if (listeners.length > 0 && row.__seen && !row.isConnected) return false; // окно закрыли: подписка больше не нужна
-      if (row.isConnected) row.__seen = true;
-      btns.forEach(function (p) {
+      if (listeners.length > 0 && box.__seen && !box.isConnected) return false; // окно закрыли: подписка больше не нужна
+      if (box.isConnected) box.__seen = true;
+      headText.textContent = "🌐  " + NAMES[lang];
+      items.forEach(function (p) {
         var on = p[0] === lang;
-        p[1].style.background = on ? "var(--accent,#d9b56d)" : "var(--panel-2,#222733)";
+        p[1].style.background = on ? "var(--accent,#d9b56d)" : "none";
         p[1].style.color = on ? "#1a1e27" : "var(--text,#f4f5f7)";
       });
       return true;
     }
     paint(); listeners.push(paint);
-    return row;
+    return box;
   }
 
   // --- Кнопка языка справа вверху главного меню ---
