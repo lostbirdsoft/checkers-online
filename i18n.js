@@ -1,6 +1,6 @@
-// ======================================== ЯЗЫК ИНТЕРФЕЙСА (RU / UK / EN) ========================================
+// ======================================== ЯЗЫК ИНТЕРФЕЙСА (16 языков) ========================================
 // Подключается в index.html до app.js. Тексты в игре написаны по-русски; этот файл переводит их «на лету»,
-// поэтому остальной код игры не затрагивается. Новый текст в игре = добавь строку в словарь DICT ниже.
+// поэтому остальной код игры не затрагивается. Новый текст в игре = добавь строку в словарь DICT ниже (ru, uk, en) и в файлы i18n/<язык>.js (остальные 13 языков, ключ = русская строка; пока перевода нет, показывается английский).
 (function () {
   "use strict";
 
@@ -15,9 +15,10 @@
   var LANG_FADE_ENABLED = true;      // при смене языка текст быстро затухает и появляется уже новым (false = менять мгновенно)
   var LANG_FADE_MS = 140;            // длительность затухания в одну сторону, мс
   var STORAGE_KEY = "checkers_lang"; // сюда пишется ручной выбор игрока
-  var LANGS = ["ru", "uk", "en"];    // порядок в списке
-  var NAMES = { ru: "Русский", uk: "Українська", en: "English" };
-  var SHORT = { ru: "RU", uk: "UK", en: "EN" };
+  var LANGS = ["ru", "uk", "en", "es", "pt", "de", "fr", "it", "tr", "pl", "ar", "id", "hi", "vi", "ja", "ko"]; // порядок в списке
+  var NAMES = { ru: "Русский", uk: "Українська", en: "English", es: "Español", pt: "Português", de: "Deutsch", fr: "Français", it: "Italiano", tr: "Türkçe", pl: "Polski", ar: "العربية", id: "Bahasa Indonesia", hi: "हिन्दी", vi: "Tiếng Việt", ja: "日本語", ko: "한국어" };
+  var SHORT = { ru: "RU", uk: "UK", en: "EN", es: "ES", pt: "PT", de: "DE", fr: "FR", it: "IT", tr: "TR", pl: "PL", ar: "AR", id: "ID", hi: "HI", vi: "VI", ja: "JA", ko: "KO" };
+  var PACK_VER = "8";                // версия файлов i18n/<язык>.js (менять вместе с ?v= в index.html)
 
   if (!I18N_ENABLED) { window.I18N = { lang: "ru", set: function () {}, picker: function () { return document.createElement("span"); }, tr: function (s) { return s; } }; return; }
 
@@ -342,24 +343,53 @@
   }
 
   var lang = FALLBACK_LANG;
-  function idx() { return lang === "uk" ? 1 : 2; }
+  // Перевод записи словаря на текущий язык: ru = исходник, uk и en лежат в самой записи, остальные языки подгружаются из i18n/<язык>.js
+  function val(e) { return lang === "uk" ? e[1] : (e.t && e.t[lang] !== undefined ? e.t[lang] : e[2]); }
+  var packsLoaded = {}, packQueue = {};
+  function needPack(l) { return l !== "ru" && l !== "uk" && l !== "en"; }
+  function addPack(l) {
+    var p = window.I18N_PACKS && window.I18N_PACKS[l];
+    if (!p) return false;
+    DICT.forEach(function (e) {
+      var t = p[e[0]];
+      if (t === undefined) return;
+      t = bare(t);
+      (e.t = e.t || {})[l] = t;
+      if (e[3]) return;
+      var ru = nk(bare(e[0])).trim(), x = nk(t).trim();
+      if (x && x !== ru && !REV[x]) REV[x] = ru;
+    });
+    packsLoaded[l] = true;
+    return true;
+  }
+  function ensurePack(l, cb) {
+    if (!needPack(l) || packsLoaded[l]) { cb(); return; }
+    if (packQueue[l]) { packQueue[l].push(cb); return; }
+    packQueue[l] = [cb];
+    var sc = document.createElement("script");
+    function done() { var q = packQueue[l]; delete packQueue[l]; q.forEach(function (f) { try { f(); } catch (e) {} }); }
+    sc.onload = function () { addPack(l); done(); };
+    sc.onerror = function () { done(); }; // нет файла или нет сети: останется английский
+    sc.src = "i18n/" + l + ".js?v=" + PACK_VER;
+    document.head.appendChild(sc);
+  }
 
   function tr(s) {
     if (lang === "ru" || !s || !CYR.test(s)) return s;
     var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s);
     var core = nk(m[2]), e = EXACT[core];
-    if (e) return m[1] + e[idx()].trim() + m[3];
+    if (e) return m[1] + val(e).trim() + m[3];
     var mid = bare(m[2]);
     if (mid !== m[2]) { // фраза с эмодзи/значком по краям: переводим саму фразу, значки возвращаем на место
       e = EXACT[nk(mid).trim()];
-      if (e) { var at = m[2].indexOf(mid); return m[1] + m[2].slice(0, at) + e[idx()].trim() + m[2].slice(at + mid.length) + m[3]; }
+      if (e) { var at = m[2].indexOf(mid); return m[1] + m[2].slice(0, at) + val(e).trim() + m[2].slice(at + mid.length) + m[3]; }
     }
     return fragRe ? s.replace(fragRe, function (k) {
       var f = FRAG[nk(k)], args = arguments, at = args[args.length - 2], full = args[args.length - 1];
       if (!f) return k;
       // не трогаем совпадение внутри чужого слова (например «место » в «вместо »)
       if (/[\u0400-\u04FF]/.test(k.charAt(0)) && at > 0 && /[\u0400-\u04FF]/.test(full.charAt(at - 1))) return k;
-      return f[idx()];
+      return val(f);
     }) : s;
   }
 
@@ -461,9 +491,14 @@
     });
     if (clearTransition) fadeEls = [];
   }
+  var wantLang = "";
   function setLang(l, persist) {
     l = supported(l); if (!l) return;
     if (persist) { try { localStorage.setItem(STORAGE_KEY, l); } catch (e) {} }
+    wantLang = l;
+    ensurePack(l, function () { if (wantLang === l) applyLang(l, persist); }); // файл перевода подгружается один раз, потом язык меняется мгновенно
+  }
+  function applyLang(l, persist) {
     var changed = l !== lang;
     clearTimeout(fadeTimer);
     if (fadeEls.length) { fadeRestore(false); fadeRestore(true); } // прошлая смена не закончилась: вернуть всё как было
@@ -495,11 +530,11 @@
   // --- Переключатель языка: ряд из трёх кнопок (для настроек) ---
   function picker() {
     var row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:8px;margin-top:8px";
+    row.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;margin-top:8px";
     var btns = LANGS.map(function (c) {
       var b = document.createElement("button");
       b.type = "button"; b.textContent = NAMES[c];
-      b.style.cssText = "flex:1;padding:12px 6px;border-radius:12px;font-size:15px;cursor:pointer;border:1px solid rgba(255,255,255,.14)";
+      b.style.cssText = "padding:12px 6px;border-radius:12px;font-size:15px;cursor:pointer;border:1px solid rgba(255,255,255,.14)";
       b.addEventListener("click", function () { setLang(c, true); });
       row.appendChild(b);
       return [c, b];
@@ -530,7 +565,7 @@
     btn.setAttribute("aria-label", "Language");
     btn.style.cssText = "height:38px;padding:0 12px;border-radius:19px;border:1px solid rgba(255,255,255,.12);background:var(--panel-2,#222733);color:var(--text,#f4f5f7);font-size:14px;font-weight:600;cursor:pointer";
     var list = document.createElement("div");
-    list.style.cssText = "display:none;position:absolute;right:0;top:44px;min-width:150px;background:var(--panel,#1a1e27);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.5)";
+    list.style.cssText = "display:none;position:absolute;right:0;top:44px;min-width:150px;max-height:min(60vh,420px);overflow-y:auto;background:var(--panel,#1a1e27);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.5)";
     LANGS.forEach(function (c) {
       var it = document.createElement("button");
       it.type = "button";
@@ -598,6 +633,7 @@
   window.I18N = { get lang() { return lang; }, set: function (l) { setLang(l, true); }, picker: picker, tr: tr, preferred: preferred,
     onChange: function (fn) { changeCbs.push(fn); } };
 
+  ensurePack(lang, function () { if (document.body) paintLang(); }); // язык телефона не из тройки ru/uk/en: подгрузить его перевод
   function start() {
     observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
     applyAll(); ensureMenuButton();
