@@ -259,5 +259,19 @@ window.I18N_PACKS=window.I18N_PACKS||{};window.I18N_PACKS["de"]={
 "Дамка": "Dame",
 "Классические шашки · 8 × 8": "Klassische Dame · 8 × 8",
 "Игроки": "Spieler",
-"Игровая доска 8 на 8": "Spielbrett 8 mal 8"
+"Игровая доска 8 на 8": "Spielbrett 8 mal 8",
+"Профиль": "Profil",
+"Партий": "Partien",
+"Побед": "Siege",
+"Поражений": "Niederlagen",
+"Ничьих": "Unentschieden",
+"Процент побед": "Siegquote",
+"Время в игре": "Spielzeit",
+"Любимый режим": "Lieblingsmodus",
+"В игре с": "Dabei seit",
+"Выбери аватар": "Avatar wählen",
+"Моё фото": "Mein Foto",
+"Место": "Platz",
+"Не удалось загрузить профиль.": "Profil konnte nicht geladen werden.",
+"Сыграй первую партию, и здесь появится твоя статистика.": "Spiele deine erste Partie, dann erscheinen hier deine Statistiken."
 };

@@ -259,5 +259,19 @@ window.I18N_PACKS=window.I18N_PACKS||{};window.I18N_PACKS["pl"]={
 "Дамка": "Damka",
 "Классические шашки · 8 × 8": "Warcaby klasyczne · 8 × 8",
 "Игроки": "Gracze",
-"Игровая доска 8 на 8": "Plansza 8 na 8"
+"Игровая доска 8 на 8": "Plansza 8 na 8",
+"Профиль": "Profil",
+"Партий": "Partie",
+"Побед": "Zwycięstwa",
+"Поражений": "Porażki",
+"Ничьих": "Remisy",
+"Процент побед": "Odsetek zwycięstw",
+"Время в игре": "Czas gry",
+"Любимый режим": "Ulubiony tryb",
+"В игре с": "W grze od",
+"Выбери аватар": "Wybierz awatar",
+"Моё фото": "Moje zdjęcie",
+"Место": "Miejsce",
+"Не удалось загрузить профиль.": "Nie udało się wczytać profilu.",
+"Сыграй первую партию, и здесь появится твоя статистика.": "Zagraj pierwszą partię, a tutaj pojawią się twoje statystyki."
 };

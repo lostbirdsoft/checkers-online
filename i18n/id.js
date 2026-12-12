@@ -259,5 +259,19 @@ window.I18N_PACKS=window.I18N_PACKS||{};window.I18N_PACKS["id"]={
 "Дамка": "Raja",
 "Классические шашки · 8 × 8": "Dam klasik · 8 × 8",
 "Игроки": "Pemain",
-"Игровая доска 8 на 8": "Papan permainan 8 kali 8"
+"Игровая доска 8 на 8": "Papan permainan 8 kali 8",
+"Профиль": "Profil",
+"Партий": "Permainan",
+"Побед": "Menang",
+"Поражений": "Kalah",
+"Ничьих": "Seri",
+"Процент побед": "Persentase menang",
+"Время в игре": "Waktu bermain",
+"Любимый режим": "Mode favorit",
+"В игре с": "Bermain sejak",
+"Выбери аватар": "Pilih avatar",
+"Моё фото": "Foto saya",
+"Место": "Peringkat",
+"Не удалось загрузить профиль.": "Gagal memuat profil.",
+"Сыграй первую партию, и здесь появится твоя статистика.": "Mainkan pertandingan pertamamu dan statistikmu akan muncul di sini."
 };

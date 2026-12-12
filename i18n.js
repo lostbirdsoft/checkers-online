@@ -18,7 +18,7 @@
   var LANGS = ["ru", "uk", "en", "es", "pt", "de", "fr", "it", "tr", "pl", "ar", "id", "hi", "vi", "ja", "ko"]; // порядок в списке
   var NAMES = { ru: "Русский", uk: "Українська", en: "English", es: "Español", pt: "Português", de: "Deutsch", fr: "Français", it: "Italiano", tr: "Türkçe", pl: "Polski", ar: "العربية", id: "Bahasa Indonesia", hi: "हिन्दी", vi: "Tiếng Việt", ja: "日本語", ko: "한국어" };
   var SHORT = { ru: "RU", uk: "UK", en: "EN", es: "ES", pt: "PT", de: "DE", fr: "FR", it: "IT", tr: "TR", pl: "PL", ar: "AR", id: "ID", hi: "HI", vi: "VI", ja: "JA", ko: "KO" };
-  var PACK_VER = "9";                // версия файлов i18n/<язык>.js (менять вместе с ?v= в index.html)
+  var PACK_VER = "10";                // версия файлов i18n/<язык>.js (менять вместе с ?v= в index.html)
 
   if (!I18N_ENABLED) { window.I18N = { lang: "ru", set: function () {}, picker: function () { return document.createElement("span"); }, tr: function (s) { return s; } }; return; }
 
@@ -163,6 +163,20 @@
     ["Код: ", "Код: ", "Code: ", true],
     ["Сыграем в шашки? Код комнаты: ", "Зіграємо в шашки? Код кімнати: ", "Shall we play checkers? Room code: ", true], // текст сообщения при «Поделиться»
     ["Рейтинг", "Рейтинг", "Leaderboard"],
+    ["Профиль", "Профіль", "Profile"],
+    ["Партий", "Партій", "Games"],
+    ["Побед", "Перемог", "Wins"],
+    ["Поражений", "Поразок", "Losses"],
+    ["Ничьих", "Нічиїх", "Draws"],
+    ["Процент побед", "Відсоток перемог", "Win rate"],
+    ["Время в игре", "Час у грі", "Time played"],
+    ["Любимый режим", "Улюблений режим", "Favorite mode"],
+    ["В игре с", "У грі з", "Playing since"],
+    ["Выбери аватар", "Обери аватар", "Choose your avatar"],
+    ["Моё фото", "Моє фото", "My photo"],
+    ["Место", "Місце", "Rank"],
+    ["Не удалось загрузить профиль.", "Не вдалося завантажити профіль.", "Couldn’t load the profile."],
+    ["Сыграй первую партию, и здесь появится твоя статистика.", "Зіграй першу партію, і тут з’явиться твоя статистика.", "Play your first game and your stats will show up here."],
     ["Очки идут за победы в онлайн-партиях.", "Очки нараховуються за перемоги в онлайн-партіях.", "Points are earned for wins in online games."],
     ["Назад", "Назад", "Back"],
     ["Загрузка…", "Завантаження…", "Loading…"],

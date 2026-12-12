@@ -259,5 +259,19 @@ window.I18N_PACKS=window.I18N_PACKS||{};window.I18N_PACKS["tr"]={
 "Дамка": "Dama",
 "Классические шашки · 8 × 8": "Klasik dama · 8 × 8",
 "Игроки": "Oyuncular",
-"Игровая доска 8 на 8": "8'e 8 oyun tahtası"
+"Игровая доска 8 на 8": "8'e 8 oyun tahtası",
+"Профиль": "Profil",
+"Партий": "Oyun",
+"Побед": "Galibiyet",
+"Поражений": "Mağlubiyet",
+"Ничьих": "Beraberlik",
+"Процент побед": "Kazanma oranı",
+"Время в игре": "Oyun süresi",
+"Любимый режим": "Favori mod",
+"В игре с": "Katılım",
+"Выбери аватар": "Avatarını seç",
+"Моё фото": "Fotoğrafım",
+"Место": "Sıra",
+"Не удалось загрузить профиль.": "Profil yüklenemedi.",
+"Сыграй первую партию, и здесь появится твоя статистика.": "İlk oyununu oyna, istatistiklerin burada görünecek."
 };
