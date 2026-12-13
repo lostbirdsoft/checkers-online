@@ -389,6 +389,20 @@
     document.head.appendChild(sc);
   }
 
+  // Заранее скачивает файлы переводов (не выполняя их): к моменту выбора языка сеть уже не нужна.
+  var preloaded = false;
+  function preloadPacks() {
+    if (preloaded) return;
+    preloaded = true;
+    LANGS.forEach(function (l) {
+      if (!needPack(l) || packsLoaded[l]) return;
+      var ln = document.createElement("link");
+      ln.rel = "preload"; ln.as = "script"; ln.href = "i18n/" + l + ".js?v=" + PACK_VER;
+      document.head.appendChild(ln);
+    });
+  }
+  function fastOn() { try { return localStorage.getItem("checkers_fast_menu") === "1"; } catch (e) { return false; } }
+
   function tr(s) {
     if (lang === "ru" || !s || !CYR.test(s)) return s;
     var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s);
@@ -518,7 +532,7 @@
     clearTimeout(fadeTimer);
     if (fadeEls.length) { fadeRestore(false); fadeRestore(true); } // прошлая смена не закончилась: вернуть всё как было
     lang = l;
-    if (!changed || !LANG_FADE_ENABLED || !persist || !document.body) { paintLang(); return; }
+    if (!changed || fastOn() || !LANG_FADE_ENABLED || !persist || !document.body) { paintLang(); return; }
     // плавная смена: быстро гасим только слова, которые изменятся, меняем текст и показываем снова
     var list = [];
     walk(document.body, true, true, list);
@@ -584,7 +598,9 @@
     head.addEventListener("click", function () {
       var open = drop.style.display === "none";
       drop.style.display = open ? "block" : "none";
-      if (open) { inp.value = ""; filter(); inp.placeholder = SEARCH_PH[lang] || "Search language"; inp.focus(); }
+      if (open) { inp.value = ""; filter(); inp.placeholder = SEARCH_PH[lang] || "Search language";
+        if (fastOn()) preloadPacks(); else inp.focus(); // без автофокуса: клавиатура меняла высоту экрана и всё перестраивалось
+      }
     });
     function paint() {
       if (listeners.length > 0 && box.__seen && !box.isConnected) return false; // окно закрыли: подписка больше не нужна
