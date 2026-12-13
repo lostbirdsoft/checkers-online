@@ -345,7 +345,7 @@
     });
   });
   function untr(s) {
-    if (!s || !/[A-Za-z\u0400-\u04FF]/.test(s)) return s;
+    if (!s || !/\p{L}/u.test(s)) return s; // любая письменность, не только латиница и кириллица
     var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s);
     var r = REV[nk(m[2])];
     if (r) return m[1] + r + m[3];
@@ -401,7 +401,6 @@
       document.head.appendChild(ln);
     });
   }
-  function fastOn() { try { return localStorage.getItem("checkers_fast_menu") === "1"; } catch (e) { return false; } }
 
   function tr(s) {
     if (lang === "ru" || !s || !CYR.test(s)) return s;
@@ -532,7 +531,7 @@
     clearTimeout(fadeTimer);
     if (fadeEls.length) { fadeRestore(false); fadeRestore(true); } // прошлая смена не закончилась: вернуть всё как было
     lang = l;
-    if (!changed || fastOn() || !LANG_FADE_ENABLED || !persist || !document.body) { paintLang(); return; }
+    if (!changed || !LANG_FADE_ENABLED || !persist || !document.body) { paintLang(); return; }
     // плавная смена: быстро гасим только слова, которые изменятся, меняем текст и показываем снова
     var list = [];
     walk(document.body, true, true, list);
@@ -599,7 +598,7 @@
       var open = drop.style.display === "none";
       drop.style.display = open ? "block" : "none";
       if (open) { inp.value = ""; filter(); inp.placeholder = SEARCH_PH[lang] || "Search language";
-        if (fastOn()) preloadPacks(); else inp.focus(); // без автофокуса: клавиатура меняла высоту экрана и всё перестраивалось
+        preloadPacks(); // без автофокуса: клавиатура меняла высоту экрана и всё перестраивалось
       }
     });
     function paint() {
