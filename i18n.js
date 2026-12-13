@@ -389,17 +389,17 @@
     document.head.appendChild(sc);
   }
 
-  // Заранее скачивает файлы переводов (не выполняя их): к моменту выбора языка сеть уже не нужна.
-  var preloaded = false;
-  function preloadPacks() {
-    if (preloaded) return;
-    preloaded = true;
-    LANGS.forEach(function (l) {
-      if (!needPack(l) || packsLoaded[l]) return;
-      var ln = document.createElement("link");
-      ln.rel = "preload"; ln.as = "script"; ln.href = "i18n/" + l + ".js?v=" + PACK_VER;
-      document.head.appendChild(ln);
-    });
+  function fastOn() { try { return localStorage.getItem("checkers_fast_menu") === "1"; } catch (e) { return false; } }
+
+  var shimmers = [];
+  function shimmer(on) {
+    shimmers.forEach(function (a) { a.cancel(); });
+    shimmers = [];
+    if (!on) return;
+    var els = document.querySelectorAll("#mainMenu .ui-panel > *");
+    for (var i = 0; i < els.length; i++) {
+      if (els[i].animate) shimmers.push(els[i].animate([{ opacity: 1 }, { opacity: 0.45 }, { opacity: 1 }], { duration: 900, iterations: Infinity }));
+    }
   }
 
   function tr(s) {
@@ -524,7 +524,8 @@
     l = supported(l); if (!l) return;
     if (persist) { try { localStorage.setItem(STORAGE_KEY, l); } catch (e) {} }
     wantLang = l;
-    ensurePack(l, function () { if (wantLang === l) applyLang(l, persist); }); // файл перевода подгружается один раз, потом язык меняется мгновенно
+    if (fastOn()) shimmer(needPack(l) && !packsLoaded[l]); // у тестеров карточка мерцает, пока язык скачивается
+    ensurePack(l, function () { if (wantLang === l) { shimmer(false); applyLang(l, persist); } }); // файл перевода подгружается один раз, потом язык меняется мгновенно
   }
   function applyLang(l, persist) {
     var changed = l !== lang;
@@ -598,7 +599,7 @@
       var open = drop.style.display === "none";
       drop.style.display = open ? "block" : "none";
       if (open) { inp.value = ""; filter(); inp.placeholder = SEARCH_PH[lang] || "Search language";
-        preloadPacks(); // без автофокуса: клавиатура меняла высоту экрана и всё перестраивалось
+        if (!fastOn()) inp.focus(); // у тестеров без автофокуса: клавиатура меняла высоту экрана
       }
     });
     function paint() {
