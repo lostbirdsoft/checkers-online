@@ -531,7 +531,7 @@
   }
   // Мигает только текст внутри карточки (цвет букв): сама карточка, кнопки и фон не затухают.
   // Пока текст гаснет, параллельно грузятся перевод и шрифт; замена в момент, когда букв не видно.
-  var blinks = [];
+  var blink = null;
   function textEls(root) {
     return Array.prototype.filter.call(root.querySelectorAll("*"), function (e) {
       return e.getClientRects().length && Array.prototype.some.call(e.childNodes, function (c) { return c.nodeType === 3 && c.nodeValue.trim(); });
@@ -545,12 +545,63 @@
         : e.animate(frames.reverse(), { duration: ms, easing: "ease-in-out" });
     });
   }
+  // Вариант "opacity": каждая надпись временно в своём слое, видеокарта меняет только прозрачность, буквы не перерисовываются.
+  // Обёртки и will-change живут только пока идёт мигание.
+  function liftText(root) {
+    var els = [], undo = [];
+    var found = textEls(root).map(function (e) {
+      var cs = getComputedStyle(e);
+      var plain = !e.childElementCount && cs.backgroundColor === "rgba(0, 0, 0, 0)" && cs.backgroundImage === "none" && parseFloat(cs.borderTopWidth) === 0;
+      return { e: e, plain: plain, inline: cs.display === "inline" };
+    });
+    found.forEach(function (f) {
+      var e = f.e;
+      if (f.plain) { // у элемента нет своей подложки: гасим его целиком, без обёртки
+        var will = e.style.willChange, display = e.style.display;
+        e.style.willChange = "opacity";
+        if (f.inline) e.style.display = "inline-block";
+        els.push(e);
+        undo.push(function () { e.style.willChange = will; e.style.display = display; });
+        return;
+      }
+      Array.prototype.slice.call(e.childNodes).forEach(function (n) {
+        if (n.nodeType !== 3 || !n.nodeValue.trim()) return;
+        var s = document.createElement("span");
+        s.style.cssText = "display:inline-block;max-width:100%;will-change:opacity";
+        if (/^\s/.test(n.nodeValue)) s.style.marginLeft = ".28em"; // пробел на краю обёртки иначе пропадает
+        if (/\s$/.test(n.nodeValue)) s.style.marginRight = ".28em";
+        e.replaceChild(s, n);
+        s.appendChild(n);
+        els.push(s);
+        undo.push(function () {
+          if (!s.parentNode) return;
+          while (s.firstChild) s.parentNode.insertBefore(s.firstChild, s);
+          s.remove();
+        });
+      });
+    });
+    return { els: els, undo: undo };
+  }
+  function startFade(panel, ms, out) {
+    var lifted = window.SMOOTH("O") ? liftText(panel) : null, anims;
+    if (lifted) anims = lifted.els.map(function (e) {
+      return e.animate(out ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
+        { duration: ms, iterations: out ? Infinity : 1, direction: out ? "alternate" : "normal", easing: "ease-in-out" });
+    });
+    else anims = fadeText(textEls(panel), ms, out);
+    return { anims: anims, stop: function () {
+      anims.forEach(function (a) { a.cancel(); });
+      if (lifted) lifted.undo.forEach(function (u) { u(); });
+      lifted = null;
+    } };
+  }
   function blinkLang(l, persist) {
     var panel = document.querySelector("#mainMenu .ui-panel"), cfg = window.BLINK;
     if (!panel || !panel.animate || !cfg) return false;
-    blinks.forEach(function (a) { a.cancel(); });
-    var run = blinks = fadeText(textEls(panel), cfg.ms, true);
-    if (!run.length) return false;
+    if (blink) blink.stop();
+    var run = blink = startFade(panel, cfg.ms, true);
+    if (!run.anims.length) { run.stop(); return false; }
+    if (window.UI_BUSY) window.UI_BUSY(cfg.ms * 4);
     var pack = new Promise(function (r) { ensurePack(l, r); });
     var font = document.fonts && document.fonts.load
       ? Promise.all([400, 600, 700].map(function (w) { return document.fonts.load(w + " 16px " + getComputedStyle(panel).fontFamily, NAMES[l]); })).catch(function () {})
@@ -558,13 +609,14 @@
     var limit = new Promise(function (r) { setTimeout(r, 1500); }); // медленный шрифт не держит экран
     var min = new Promise(function (r) { setTimeout(r, cfg.ms); });
     Promise.all([pack, Promise.race([font, limit]), min]).then(function () {
-      var full = cfg.ms * 2, wait = (cfg.ms - ((run[0].currentTime || 0) % full) + full) % full; // до ближайшего «букв не видно»
+      var full = cfg.ms * 2, wait = (cfg.ms - ((run.anims[0].currentTime || 0) % full) + full) % full; // до ближайшего «букв не видно»
       if (wait > full - 60) wait = 0;
       setTimeout(function () {
-        if (wantLang !== l || blinks !== run) return;
-        run.forEach(function (a) { a.cancel(); });
+        if (wantLang !== l || blink !== run) return;
+        run.stop();
         applyLang(l, persist);
-        blinks = fadeText(textEls(panel), cfg.ms, false);
+        var back = blink = startFade(panel, cfg.ms, false);
+        setTimeout(function () { back.stop(); }, cfg.ms + 30);
       }, wait);
     });
     return true;
