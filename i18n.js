@@ -534,6 +534,21 @@
     if (fadeEls.length) { fadeRestore(false); fadeRestore(true); } // прошлая смена не закончилась: вернуть всё как было
     lang = l;
     if (!changed || !LANG_FADE_ENABLED || !persist || !document.body) { paintLang(); return; }
+    var card = fastOn() && document.querySelector("#mainMenu .ui-panel");
+    if (card) {
+      if (!document.getElementById("i18nFadeCss")) {
+        var st = document.createElement("style"); st.id = "i18nFadeCss";
+        st.textContent = ".i18n-fade,.i18n-fade *{transition:color .11s linear!important}.i18n-out,.i18n-out *{color:transparent!important}";
+        document.head.appendChild(st);
+      }
+      card.classList.add("i18n-fade", "i18n-out");
+      fadeTimer = setTimeout(function () {
+        paintLang();
+        card.classList.remove("i18n-out");
+        fadeTimer = setTimeout(function () { card.classList.remove("i18n-fade"); }, 130);
+      }, 110);
+      return;
+    }
     // плавная смена: быстро гасим только слова, которые изменятся, меняем текст и показываем снова
     var list = [];
     walk(document.body, true, true, list);
