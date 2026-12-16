@@ -98,7 +98,7 @@ export async function runPerfTest({ box, views, info, send, progress, setBackgro
   const probes = [];
   if (setVariant) {
     try {
-      for (const [v, title] of [["", "без проб"], ["1", "1: цвета без opacity"], ["2", "2: язык через opacity"], ["4", "4: слои шашек"], ["5", "5: непрозрачная панель"], ["1245", "1+2+4+5"]]) {
+      for (const [v, title] of [["", "без проб"], ["1", "1: цвета без opacity"], ["P", "P: пауза доски при смене языка"], ["1P", "1+P"]]) {
         setVariant(v);
         progress("Проба " + title);
         await sleep(1500);
@@ -108,7 +108,7 @@ export async function runPerfTest({ box, views, info, send, progress, setBackgro
         }
         if (i18n && i18n.set) {
           views.settings(); await sleep(500);
-          for (const code of ["en", "de", start]) rows.push(await step(box, "язык " + code, () => i18n.set(code), () => true));
+          for (const code of ["en", "de", "uk", "de", "en", start]) rows.push(await step(box, "язык " + code, () => i18n.set(code), () => true));
           views.home(); await sleep(400);
         }
         const lang = rows.filter((s) => s.name.startsWith("язык"));

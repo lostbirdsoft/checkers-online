@@ -525,8 +525,32 @@
     l = supported(l); if (!l) return;
     if (persist) { try { localStorage.setItem(STORAGE_KEY, l); } catch (e) {} }
     wantLang = l;
+    if (persist && l !== lang && window.SMOOTH && window.SMOOTH("P") && blinkLang(l, persist)) return;
     if (fastOn()) shimmer(needPack(l) && !packsLoaded[l]); // у тестеров карточка мерцает, пока язык скачивается
     ensurePack(l, function () { if (wantLang === l) { shimmer(false); applyLang(l, persist); } }); // файл перевода подгружается один раз, потом язык меняется мгновенно
+  }
+  // Текст карточки мигает, пока параллельно грузятся перевод и шрифт (не меньше заданного срока), затем плавно проявляется.
+  var blink = null;
+  function blinkLang(l, persist) {
+    var panel = document.querySelector("#mainMenu .ui-panel"), box = panel && panel.firstElementChild, cfg = window.BLINK;
+    if (!box || !box.animate || !cfg || !cfg.lang) return false;
+    if (blink) blink.cancel();
+    var anim = blink = box.animate([{ opacity: 1 }, { opacity: 0.2 }], { duration: cfg.period / 2, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
+    if (window.BG_HOLD) window.BG_HOLD(cfg.lang + cfg.fade);
+    var pack = new Promise(function (r) { ensurePack(l, r); });
+    var font = document.fonts && document.fonts.load
+      ? Promise.all([400, 600, 700].map(function (w) { return document.fonts.load(w + " 16px " + getComputedStyle(box).fontFamily, NAMES[l]); })).catch(function () {})
+      : null;
+    var limit = new Promise(function (r) { setTimeout(r, 1500); }); // медленный шрифт не держит экран
+    var min = new Promise(function (r) { setTimeout(r, cfg.lang); });
+    Promise.all([pack, Promise.race([Promise.resolve(font), limit]), min]).then(function () {
+      if (wantLang !== l || blink !== anim) return;
+      var from = getComputedStyle(box).opacity;
+      anim.cancel(); blink = null;
+      applyLang(l, persist);
+      box.animate([{ opacity: from }, { opacity: 1 }], { duration: cfg.fade, easing: "ease-out" });
+    });
+    return true;
   }
   function applyLang(l, persist) {
     var changed = l !== lang;
@@ -534,9 +558,7 @@
     if (fadeEls.length) { fadeRestore(false); fadeRestore(true); } // прошлая смена не закончилась: вернуть всё как было
     lang = l;
     if (!changed || !LANG_FADE_ENABLED || !persist || !document.body) { paintLang(); return; }
-    var panel = window.SMOOTH && window.SMOOTH("2") && document.querySelector("#mainMenu .ui-panel");
-    var inner = panel && panel.firstElementChild; // проявляется только содержимое, подложка карточки не мигает
-    if (inner && inner.animate) { paintLang(); inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" }); return; }
+    if (window.SMOOTH && window.SMOOTH("P")) { if (window.BG_HOLD) window.BG_HOLD(); paintLang(); return; } // мигание делает blinkLang, здесь только замена текста
     var card = fastOn() && document.querySelector("#mainMenu .ui-panel");
     if (card) {
       if (!document.getElementById("i18nFadeCss")) {
