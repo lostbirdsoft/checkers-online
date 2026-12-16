@@ -538,15 +538,19 @@
     if (card) {
       if (!document.getElementById("i18nFadeCss")) {
         var st = document.createElement("style"); st.id = "i18nFadeCss";
-        st.textContent = ".i18n-fade,.i18n-fade *{transition:color .11s linear!important}.i18n-out,.i18n-out *{color:transparent!important}";
+        st.textContent = ".i18n-fade,.i18n-fade *{transition:color .14s linear!important}.i18n-out,.i18n-out *{color:transparent!important;transition:none!important}";
         document.head.appendChild(st);
       }
-      card.classList.add("i18n-fade", "i18n-out");
-      fadeTimer = setTimeout(function () {
-        paintLang();
+      // текст меняется сразу, пока он прозрачен, и в следующем кадре плавно проявляется (без паузы перед сменой)
+      clearTimeout(fadeTimer);
+      card.classList.remove("i18n-fade");
+      card.classList.add("i18n-out");
+      paintLang();
+      requestAnimationFrame(function () {
+        card.classList.add("i18n-fade");
         card.classList.remove("i18n-out");
-        fadeTimer = setTimeout(function () { card.classList.remove("i18n-fade"); }, 130);
-      }, 110);
+        fadeTimer = setTimeout(function () { card.classList.remove("i18n-fade"); }, 170);
+      });
       return;
     }
     // плавная смена: быстро гасим только слова, которые изменятся, меняем текст и показываем снова
