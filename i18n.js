@@ -529,26 +529,43 @@
     if (fastOn()) shimmer(needPack(l) && !packsLoaded[l]); // у тестеров карточка мерцает, пока язык скачивается
     ensurePack(l, function () { if (wantLang === l) { shimmer(false); applyLang(l, persist); } }); // файл перевода подгружается один раз, потом язык меняется мгновенно
   }
-  // Текст карточки мигает, пока параллельно грузятся перевод и шрифт (не меньше заданного срока), затем плавно проявляется.
-  var blink = null;
+  // Мигает только текст внутри карточки (цвет букв): сама карточка, кнопки и фон не затухают.
+  // Пока текст гаснет, параллельно грузятся перевод и шрифт; замена в момент, когда букв не видно.
+  var blinks = [];
+  function textEls(root) {
+    return Array.prototype.filter.call(root.querySelectorAll("*"), function (e) {
+      return e.getClientRects().length && Array.prototype.some.call(e.childNodes, function (c) { return c.nodeType === 3 && c.nodeValue.trim(); });
+    });
+  }
+  function fadeText(els, ms, out) {
+    var colors = els.map(function (e) { return getComputedStyle(e).color; }); // сначала все цвета, потом анимации: иначе дети унаследуют промежуточный
+    return els.map(function (e, i) {
+      var frames = [{ color: colors[i] }, { color: "transparent" }];
+      return out ? e.animate(frames, { duration: ms, iterations: Infinity, direction: "alternate", easing: "ease-in-out" })
+        : e.animate(frames.reverse(), { duration: ms, easing: "ease-in-out" });
+    });
+  }
   function blinkLang(l, persist) {
-    var panel = document.querySelector("#mainMenu .ui-panel"), box = panel && panel.firstElementChild, cfg = window.BLINK;
-    if (!box || !box.animate || !cfg || !cfg.lang) return false;
-    if (blink) blink.cancel();
-    var anim = blink = box.animate([{ opacity: 1 }, { opacity: 0.2 }], { duration: cfg.period / 2, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });
-    if (window.BG_HOLD) window.BG_HOLD(cfg.lang + cfg.fade);
+    var panel = document.querySelector("#mainMenu .ui-panel"), cfg = window.BLINK;
+    if (!panel || !panel.animate || !cfg) return false;
+    blinks.forEach(function (a) { a.cancel(); });
+    var run = blinks = fadeText(textEls(panel), cfg.ms, true);
+    if (!run.length) return false;
     var pack = new Promise(function (r) { ensurePack(l, r); });
     var font = document.fonts && document.fonts.load
-      ? Promise.all([400, 600, 700].map(function (w) { return document.fonts.load(w + " 16px " + getComputedStyle(box).fontFamily, NAMES[l]); })).catch(function () {})
-      : null;
+      ? Promise.all([400, 600, 700].map(function (w) { return document.fonts.load(w + " 16px " + getComputedStyle(panel).fontFamily, NAMES[l]); })).catch(function () {})
+      : Promise.resolve();
     var limit = new Promise(function (r) { setTimeout(r, 1500); }); // медленный шрифт не держит экран
-    var min = new Promise(function (r) { setTimeout(r, cfg.lang); });
-    Promise.all([pack, Promise.race([Promise.resolve(font), limit]), min]).then(function () {
-      if (wantLang !== l || blink !== anim) return;
-      var from = getComputedStyle(box).opacity;
-      anim.cancel(); blink = null;
-      applyLang(l, persist);
-      box.animate([{ opacity: from }, { opacity: 1 }], { duration: cfg.fade, easing: "ease-out" });
+    var min = new Promise(function (r) { setTimeout(r, cfg.ms); });
+    Promise.all([pack, Promise.race([font, limit]), min]).then(function () {
+      var full = cfg.ms * 2, wait = (cfg.ms - ((run[0].currentTime || 0) % full) + full) % full; // до ближайшего «букв не видно»
+      if (wait > full - 60) wait = 0;
+      setTimeout(function () {
+        if (wantLang !== l || blinks !== run) return;
+        run.forEach(function (a) { a.cancel(); });
+        applyLang(l, persist);
+        blinks = fadeText(textEls(panel), cfg.ms, false);
+      }, wait);
     });
     return true;
   }
@@ -558,7 +575,7 @@
     if (fadeEls.length) { fadeRestore(false); fadeRestore(true); } // прошлая смена не закончилась: вернуть всё как было
     lang = l;
     if (!changed || !LANG_FADE_ENABLED || !persist || !document.body) { paintLang(); return; }
-    if (window.SMOOTH && window.SMOOTH("P")) { if (window.BG_HOLD) window.BG_HOLD(); paintLang(); return; } // мигание делает blinkLang, здесь только замена текста
+    if (window.SMOOTH && window.SMOOTH("P")) { paintLang(); return; } // мигание делает blinkLang, здесь только замена текста
     var card = fastOn() && document.querySelector("#mainMenu .ui-panel");
     if (card) {
       if (!document.getElementById("i18nFadeCss")) {

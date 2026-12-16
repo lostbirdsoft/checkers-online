@@ -66,7 +66,7 @@ export async function runPerfTest({ box, views, info, send, progress, setBackgro
 
   const all = {};
   const names = Object.keys(views).filter((k) => k !== "home");
-  const ready = () => !box.querySelector(".ui-wait,.ui-skel");
+  const ready = () => !box.querySelector(".ui-wait,.ui-skel,.ld-wait");
   const i18n = window.I18N, start = i18n && i18n.lang;
   for (const pass of ["с фоном", "без фона"]) {
     if (setBackground) setBackground(pass === "с фоном");
@@ -98,7 +98,7 @@ export async function runPerfTest({ box, views, info, send, progress, setBackgro
   const probes = [];
   if (setVariant) {
     try {
-      for (const [v, title] of [["", "без проб"], ["1", "1: цвета без opacity"], ["P", "P: пауза доски при смене языка"], ["1P", "1+P"]]) {
+      for (const [v, title] of [["", "без проб"], ["1", "1: цвета без opacity"], ["P", "P: мигание текста при смене языка"], ["1P", "1+P"]]) {
         setVariant(v);
         progress("Проба " + title);
         await sleep(1500);
