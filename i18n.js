@@ -534,6 +534,9 @@
     if (fadeEls.length) { fadeRestore(false); fadeRestore(true); } // прошлая смена не закончилась: вернуть всё как было
     lang = l;
     if (!changed || !LANG_FADE_ENABLED || !persist || !document.body) { paintLang(); return; }
+    var panel = window.SMOOTH && window.SMOOTH("2") && document.querySelector("#mainMenu .ui-panel");
+    var inner = panel && panel.firstElementChild; // проявляется только содержимое, подложка карточки не мигает
+    if (inner && inner.animate) { paintLang(); inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" }); return; }
     var card = fastOn() && document.querySelector("#mainMenu .ui-panel");
     if (card) {
       if (!document.getElementById("i18nFadeCss")) {

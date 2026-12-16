@@ -51,7 +51,7 @@ function summary(title, rows) {
     `блокировка LoAF: ${r1(rows.reduce((s, x) => s + x.block, 0))} мс | рендер макс ${r1(Math.max(...g((s) => s.render)))} | стили+вёрстка макс ${r1(Math.max(...g((s) => s.style)))} | скачки высоты ${rows.reduce((s, x) => s + x.jumps, 0)}`;
 }
 
-export async function runPerfTest({ box, views, info, send, progress, setBackground, ping }) {
+export async function runPerfTest({ box, views, info, send, progress, setBackground, ping, setVariant }) {
   const nav = performance.getEntriesByType("navigation")[0] || {}, conn = navigator.connection || {}, tg = (window.Telegram && window.Telegram.WebApp) || {};
   const res = performance.getEntriesByType("resource").filter((e) => /app\.js|i18n|style\.css/.test(e.name)).map((e) => e.name.split("/").pop().split("?")[0] + " " + Math.round(e.transferSize / 1024) + " КБ " + Math.round(e.duration) + " мс");
   const fcp = (performance.getEntriesByName("first-contentful-paint")[0] || {}).startTime;
@@ -94,6 +94,28 @@ export async function runPerfTest({ box, views, info, send, progress, setBackgro
     all[pass] = { rows, lines };
   }
   if (setBackground) setBackground(true);
+  // Пробы по одной: одинаковый короткий сценарий для каждой.
+  const probes = [];
+  if (setVariant) {
+    try {
+      for (const [v, title] of [["", "без проб"], ["1", "1: цвета без opacity"], ["2", "2: язык через opacity"], ["4", "4: слои шашек"], ["5", "5: непрозрачная панель"], ["1245", "1+2+4+5"]]) {
+        setVariant(v);
+        progress("Проба " + title);
+        await sleep(1500);
+        const rows = [await step(box, "простой", () => {}, () => true, 2000)];
+        for (const name of ["profile", "rating"]) {
+          rows.push(await step(box, "дом -> " + name, views[name], ready), await step(box, name + " -> дом", views.home, ready));
+        }
+        if (i18n && i18n.set) {
+          views.settings(); await sleep(500);
+          for (const code of ["en", "de", start]) rows.push(await step(box, "язык " + code, () => i18n.set(code), () => true));
+          views.home(); await sleep(400);
+        }
+        const lang = rows.filter((s) => s.name.startsWith("язык"));
+        probes.push({ title, lines: rows.map(line), sum: `${title}: пропущено ${rows.reduce((s, x) => s + x.dropped, 0)}/${rows.reduce((s, x) => s + x.frames, 0)}, худший кадр ${r1(Math.max(...rows.map((s) => s.worst)))}, язык ${lang.length ? r1(Math.max(...lang.map((s) => s.worst))) : "?"} мс` });
+      }
+    } finally { setVariant(null); }
+  }
   const out = ["", "ИТОГ"];
   for (const pass of Object.keys(all)) {
     out.push("== " + pass.toUpperCase());
@@ -103,7 +125,8 @@ export async function runPerfTest({ box, views, info, send, progress, setBackgro
   const worst = (p) => r1(Math.max(...all[p].rows.lang.concat(all[p].rows.to).map((s) => s.worst)));
   const dropped = (p) => all[p].rows.lang.concat(all[p].rows.to, all[p].rows.back).reduce((s, x) => s + x.dropped, 0);
   out.push("Фон: худший кадр " + worst("с фоном") + " мс с фоном и " + worst("без фона") + " мс без; пропущено кадров " + dropped("с фоном") + " и " + dropped("без фона") + ".");
-  const text = log.concat(Object.keys(all).flatMap((p) => ["", "== ПРОХОД: " + p.toUpperCase()].concat(all[p].lines)), out).join("\n");
+  if (probes.length) out.push("== ПРОБЫ", ...probes.map((p) => p.sum));
+  const text = log.concat(Object.keys(all).flatMap((p) => ["", "== ПРОХОД: " + p.toUpperCase()].concat(all[p].lines)), probes.flatMap((p) => ["", "== ПРОБА " + p.title].concat(p.lines)), out).join("\n");
   progress("Отправляю лог…");
   const sent = await send(text).catch(() => false);
   return { text, sent };
