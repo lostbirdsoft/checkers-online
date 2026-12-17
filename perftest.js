@@ -98,7 +98,7 @@ export async function runPerfTest({ box, views, info, send, progress, setBackgro
   const probes = [];
   if (setVariant) {
     try {
-      for (const [v, title] of [["1", "без мигания"], ["1P", "мигание цветом (v61)"], ["1PO", "мигание через opacity"]]) {
+      for (const [v, title] of [["", "без проб"], ["1", "1: цвета без opacity"], ["P", "P: мигание текста при смене языка"], ["1P", "1+P"]]) {
         setVariant(v);
         progress("Проба " + title);
         await sleep(1500);
